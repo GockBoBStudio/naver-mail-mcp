@@ -6,25 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    # 빌드는 GitHub 러너에서 한다. 나스에서는 도커 이미지를 빌드하지 않는다 (btrfs 서브볼륨 누적 방지).
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go vet ./... && go test -count=1 ./...
-      - name: Build static binary
-        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_SHA::7}" -o naver-mail-mcp .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: naver-mail-mcp
-          path: naver-mail-mcp
-          retention-days: 1
-
   deploy:
-    needs: build
     runs-on: [self-hosted, Linux]
     env:
       DEPLOY_DIR: /volume2/docker/naver-mail-mcp
@@ -34,8 +16,12 @@ jobs:
       NAVER_NAME: ${{ vars.NAVER_NAME }}
       MCP_PORT: ${{ vars.MCP_PORT || '8765' }}
     steps:
-      - name: Check secrets
+      - name: Check runner and secrets
         run: |
+          if [ ! -d /volume2/docker ]; then
+            echo "::error::이 러너는 나스가 아닙니다 (/volume2/docker 없음)"
+            exit 1
+          fi
           missing=""
           [ -n "$NAVER_EMAIL" ] || missing="$missing NAVER_EMAIL"
           [ -n "$NAVER_APP_PASSWORD" ] || missing="$missing NAVER_APP_PASSWORD"
@@ -46,20 +32,28 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: compose.yml
-          sparse-checkout-cone-mode: false
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: naver-mail-mcp
-          path: ${{ runner.temp }}/bin
+      - name: Test and build
+        # 도커 이미지는 빌드하지 않는다 (btrfs 서브볼륨 누적 방지). golang 컨테이너를 --rm으로 한 번 돌려
+        # 정적 바이너리만 뽑는다. 러너가 컨테이너 안이라 바인드 마운트 대신 tar로 소스를 넣고 바이너리를
+        # stdout으로 받는다. 모듈·빌드 캐시는 이름 있는 볼륨에 둬서 다음 배포를 빠르게 한다.
+        run: |
+          tar -C "$GITHUB_WORKSPACE" --exclude=.git -cf - . | \
+            docker run --rm -i \
+              -v naver-mail-mcp-gomod:/go/pkg/mod \
+              -v naver-mail-mcp-gocache:/root/.cache/go-build \
+              -e CGO_ENABLED=0 -e GOFLAGS=-trimpath -e GOTOOLCHAIN=auto \
+              golang:1.27-alpine \
+              sh -c 'mkdir /src && cd /src && tar -xf - >&2 && go vet ./... >&2 && go test -count=1 ./... >&2 && go build -ldflags "-s -w -X main.version='"${GITHUB_SHA::7}"'" -o /tmp/naver-mail-mcp . >&2 && cat /tmp/naver-mail-mcp' \
+            > "$RUNNER_TEMP/naver-mail-mcp"
+          test -s "$RUNNER_TEMP/naver-mail-mcp"
+          ls -la "$RUNNER_TEMP/naver-mail-mcp"
 
       - name: Install files
         # 값은 env로 받아 printf로 쓴다 — 시크릿에 $나 따옴표가 있어도 셸이 건드리지 않는다.
         run: |
           mkdir -p "$DEPLOY_DIR"
-          install -m 0755 "$RUNNER_TEMP/bin/naver-mail-mcp" "$DEPLOY_DIR/naver-mail-mcp.new"
+          install -m 0755 "$RUNNER_TEMP/naver-mail-mcp" "$DEPLOY_DIR/naver-mail-mcp.new"
           mv -f "$DEPLOY_DIR/naver-mail-mcp.new" "$DEPLOY_DIR/naver-mail-mcp"
           cp compose.yml "$DEPLOY_DIR/compose.yml"
           umask 077

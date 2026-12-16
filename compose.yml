@@ -1,4 +1,4 @@
-# 이미지를 빌드하지 않는다: GitHub에서 빌드한 정적 바이너리를 ~2MB distroless 이미지에 끼워 돌린다.
+# 이미지를 빌드하지 않는다: 정적 바이너리를 ~2MB distroless 이미지에 끼워 돌린다.
 services:
   naver-mail-mcp:
     image: gcr.io/distroless/static-debian12:nonroot

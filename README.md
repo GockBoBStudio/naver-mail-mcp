@@ -6,7 +6,7 @@
 - MCP Streamable HTTP, stateless (세션·SSE·백그라운드 작업 없음)
 - IMAP/SMTP는 도구 호출 때만 접속하고 바로 끊는다 (상시 연결·폴링 없음)
 - 대기 메모리 약 10MB, CPU 0
-- 나스에서 이미지를 빌드하지 않는다: GitHub에서 빌드한 바이너리를 distroless(~2MB) 이미지에 마운트
+- 도커 이미지를 빌드하지 않는다: 바이너리를 distroless(~2MB) 이미지에 마운트
 
 ## 도구
 
@@ -20,7 +20,7 @@
 
 ## 배포
 
-`main`에 푸시하면 GitHub 러너에서 테스트·빌드 → 나스 self-hosted 러너가 `/volume2/docker/naver-mail-mcp`에 바이너리와 `compose.yml`, `.env`를 놓고 컨테이너를 다시 띄운다.
+`main`에 푸시하면 나스 self-hosted 러너가 golang 컨테이너를 한 번 돌려 테스트·빌드하고(이미지 빌드 없음), `/volume2/docker/naver-mail-mcp`에 바이너리와 `compose.yml`, `.env`를 놓고 컨테이너를 다시 띄운다.
 
 저장소 **Settings > Secrets and variables > Actions**:
 
