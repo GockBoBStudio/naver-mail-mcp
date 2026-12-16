@@ -8,13 +8,13 @@ services:
     env_file: .env
     environment:
       LISTEN_ADDR: ":8080"
+      # 시놀로지 커널은 CFS가 없어 cpus 제한이 안 된다. 대신 Go 런타임을 코어 하나로 묶는다.
       GOMAXPROCS: "1"
     volumes:
       - ./naver-mail-mcp:/app/naver-mail-mcp:ro
     ports:
       - "${MCP_PORT:-8090}:8080"
     mem_limit: 48m
-    cpus: 0.5
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
