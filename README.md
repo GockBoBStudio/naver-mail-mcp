@@ -30,22 +30,22 @@
 | Secret | `NAVER_APP_PASSWORD` | 네이버 애플리케이션 비밀번호 |
 | Secret | `MCP_TOKEN` | 클라이언트가 쓸 토큰, 16자 이상 (`openssl rand -hex 32`) |
 | Variable (선택) | `NAVER_NAME` | 보낸 사람 이름 |
-| Variable (선택) | `MCP_PORT` | 나스에 열 포트, 기본 `8765` |
+| Variable (선택) | `MCP_PORT` | 나스에 열 포트, 기본 `8090` |
 
 네이버 쪽: 메일 환경설정 > POP3/IMAP 설정에서 IMAP/SMTP 사용, 내정보 > 보안설정 > 2단계 인증 관리 > 애플리케이션 비밀번호 생성.
 
 ## 연결
 
-엔드포인트: `http://<나스IP>:8765/mcp`, 헤더 `Authorization: Bearer <MCP_TOKEN>`.
-헤더를 못 넣는 클라이언트는 `http://<나스IP>:8765/mcp/<MCP_TOKEN>`.
+엔드포인트: `http://<나스IP>:8090/mcp`, 헤더 `Authorization: Bearer <MCP_TOKEN>`.
+헤더를 못 넣는 클라이언트는 `http://<나스IP>:8090/mcp/<MCP_TOKEN>`.
 
 Claude Code:
 
 ```sh
-claude mcp add --transport http naver-mail http://<나스IP>:8765/mcp --header "Authorization: Bearer <MCP_TOKEN>"
+claude mcp add --transport http naver-mail http://<나스IP>:8090/mcp --header "Authorization: Bearer <MCP_TOKEN>"
 ```
 
-밖에서 쓰려면 Cloudflare Tunnel에 `http://<나스IP>:8765`로 가는 호스트를 하나 추가한다 (HTTPS로만 노출).
+밖에서 쓰려면 Cloudflare Tunnel에 `http://<나스IP>:8090`로 가는 호스트를 하나 추가한다 (HTTPS로만 노출).
 
 ## 로컬
 

@@ -22,7 +22,7 @@ jobs:
       NAVER_APP_PASSWORD: ${{ secrets.NAVER_APP_PASSWORD }}
       MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
       NAVER_NAME: ${{ vars.NAVER_NAME }}
-      MCP_PORT: ${{ vars.MCP_PORT || '8765' }}
+      MCP_PORT: ${{ vars.MCP_PORT || '8090' }}
     steps:
       - name: Check runner
         run: |
