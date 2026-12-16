@@ -91,3 +91,20 @@ jobs:
           done
           docker logs --tail 50 naver-mail-mcp
           exit 1
+
+      - name: Smoke test (tunnel + Naver login)
+        # 공개 저장소 로그이므로 메일 내용은 찍지 않고 성공 여부와 폴더 수만 남긴다.
+        env:
+          MCP_URL: ${{ vars.MCP_URL || 'https://mail-mcp.5gockbob.com/mcp' }}
+        run: |
+          body='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_folders","arguments":{}}}'
+          out=$(curl -sS --max-time 60 -H "Authorization: Bearer $MCP_TOKEN" -H 'Content-Type: application/json' \
+                -H 'Accept: application/json, text/event-stream' -d "$body" "$MCP_URL") || { echo "::error::$MCP_URL 에 연결하지 못했습니다"; exit 1; }
+          if printf '%s' "$out" | grep -q '"isError":false'; then
+            n=$(printf '%s' "$out" | grep -o '전체 [0-9]*' | wc -l)
+            echo "ok: 네이버 IMAP 로그인 성공, 폴더 ${n}개"
+          else
+            printf '%s' "$out" | grep -o '"text":"error: [^"]*' | head -c 300 || echo "unexpected response"
+            echo "::error::list_folders 실패"
+            exit 1
+          fi
