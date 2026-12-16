@@ -5,6 +5,14 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# 공개 저장소에서 나스 러너를 쓰므로 외부 PR로는 절대 돌지 않게 push/수동 실행만 받는다.
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: [self-hosted, Linux]
