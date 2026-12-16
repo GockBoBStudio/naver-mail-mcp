@@ -1,0 +1,29 @@
+# 이미지를 빌드하지 않는다: GitHub에서 빌드한 정적 바이너리를 ~2MB distroless 이미지에 끼워 돌린다.
+services:
+  naver-mail-mcp:
+    image: gcr.io/distroless/static-debian12:nonroot
+    container_name: naver-mail-mcp
+    restart: unless-stopped
+    entrypoint: ["/app/naver-mail-mcp"]
+    env_file: .env
+    environment:
+      LISTEN_ADDR: ":8080"
+      GOMAXPROCS: "1"
+    volumes:
+      - ./naver-mail-mcp:/app/naver-mail-mcp:ro
+    ports:
+      - "${MCP_PORT:-8765}:8080"
+    mem_limit: 48m
+    cpus: 0.5
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/app/naver-mail-mcp", "-healthcheck"]
+      interval: 5m
+      timeout: 5s
+      retries: 2
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }

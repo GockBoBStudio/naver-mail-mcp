@@ -1,0 +1,89 @@
+name: Deploy to NAS
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # 빌드는 GitHub 러너에서 한다. 나스에서는 도커 이미지를 빌드하지 않는다 (btrfs 서브볼륨 누적 방지).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test -count=1 ./...
+      - name: Build static binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_SHA::7}" -o naver-mail-mcp .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naver-mail-mcp
+          path: naver-mail-mcp
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, Linux]
+    env:
+      DEPLOY_DIR: /volume2/docker/naver-mail-mcp
+      NAVER_EMAIL: ${{ secrets.NAVER_EMAIL }}
+      NAVER_APP_PASSWORD: ${{ secrets.NAVER_APP_PASSWORD }}
+      MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
+      NAVER_NAME: ${{ vars.NAVER_NAME }}
+      MCP_PORT: ${{ vars.MCP_PORT || '8765' }}
+    steps:
+      - name: Check secrets
+        run: |
+          missing=""
+          [ -n "$NAVER_EMAIL" ] || missing="$missing NAVER_EMAIL"
+          [ -n "$NAVER_APP_PASSWORD" ] || missing="$missing NAVER_APP_PASSWORD"
+          [ ${#MCP_TOKEN} -ge 16 ] || missing="$missing MCP_TOKEN(16자 이상)"
+          if [ -n "$missing" ]; then
+            echo "::error::저장소 Settings > Secrets and variables > Actions 에 다음 시크릿을 넣어 주세요:$missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: compose.yml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: naver-mail-mcp
+          path: ${{ runner.temp }}/bin
+
+      - name: Install files
+        # 값은 env로 받아 printf로 쓴다 — 시크릿에 $나 따옴표가 있어도 셸이 건드리지 않는다.
+        run: |
+          mkdir -p "$DEPLOY_DIR"
+          install -m 0755 "$RUNNER_TEMP/bin/naver-mail-mcp" "$DEPLOY_DIR/naver-mail-mcp.new"
+          mv -f "$DEPLOY_DIR/naver-mail-mcp.new" "$DEPLOY_DIR/naver-mail-mcp"
+          cp compose.yml "$DEPLOY_DIR/compose.yml"
+          umask 077
+          {
+            printf 'NAVER_EMAIL=%s\n' "$NAVER_EMAIL"
+            printf 'NAVER_APP_PASSWORD=%s\n' "$NAVER_APP_PASSWORD"
+            printf 'MCP_TOKEN=%s\n' "$MCP_TOKEN"
+            printf 'NAVER_NAME=%s\n' "$NAVER_NAME"
+            printf 'MCP_PORT=%s\n' "$MCP_PORT"
+          } > "$DEPLOY_DIR/.env"
+
+      - name: Start
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose up -d --force-recreate --remove-orphans
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 15); do
+            if docker exec naver-mail-mcp /app/naver-mail-mcp -healthcheck; then
+              echo "healthy (attempt $i)"
+              docker stats --no-stream --format 'mem={{.MemUsage}} cpu={{.CPUPerc}}' naver-mail-mcp || true
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs --tail 50 naver-mail-mcp
+          exit 1
