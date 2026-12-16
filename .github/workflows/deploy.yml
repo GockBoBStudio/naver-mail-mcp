@@ -22,7 +22,7 @@ jobs:
             echo "::error::이 러너는 나스가 아닙니다 (/volume2/docker 없음)"
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Test and build
         # 도커 이미지는 빌드하지 않는다 (btrfs 서브볼륨 누적 방지). golang 컨테이너를 --rm으로 한 번 돌려
