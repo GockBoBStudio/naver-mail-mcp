@@ -38,7 +38,7 @@
 ## 연결
 
 엔드포인트: `http://<나스IP>:8090/mcp`, 헤더 `Authorization: Bearer <MCP_TOKEN>`.
-헤더를 못 넣는 클라이언트는 `http://<나스IP>:8090/mcp/<MCP_TOKEN>`.
+주소에 토큰을 넣는 방식(`/mcp/<MCP_TOKEN>`)은 없앴다. 밖에서는 아래 OAuth 로그인 주소를 쓴다.
 
 Claude Code:
 

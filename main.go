@@ -147,9 +147,8 @@ func newMux(cfg config) http.Handler {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
-	// 헤더를 못 넣는 클라이언트(예: claude.ai 커스텀 커넥터)를 위해 /mcp/<토큰> 경로도 받는다.
+	// 주소에 토큰을 넣는 /mcp/<토큰> 방식은 없앴다. claude.ai 커넥터는 Cloudflare Access 로그인으로 들어온다.
 	mux.HandleFunc("/mcp", h.serveMCP)
-	mux.HandleFunc("/mcp/", h.serveMCP)
 	return mux
 }
 
@@ -161,7 +160,7 @@ type handler struct {
 // authorized는 두 가지 로그인을 받는다.
 //  1. Cloudflare Access(관리형 OAuth)로 들어온 요청: Cf-Access-Jwt-Assertion을 서명까지 확인한다.
 //     이때 Authorization 헤더에는 Access가 준 OAuth 토큰이 그대로 올 수 있으므로 JWT를 먼저 본다.
-//  2. 예전 방식: Authorization: Bearer <MCP_TOKEN> 또는 /mcp/<MCP_TOKEN> 경로.
+//  2. Authorization: Bearer <MCP_TOKEN> 헤더 (집 안 네트워크·Claude Code용).
 func (h *handler) authorized(r *http.Request) bool {
 	if h.access != nil {
 		if jwt := r.Header.Get(accessHeader); jwt != "" {
@@ -175,8 +174,6 @@ func (h *handler) authorized(r *http.Request) bool {
 	var got string
 	if a := r.Header.Get("Authorization"); strings.HasPrefix(a, "Bearer ") {
 		got = strings.TrimPrefix(a, "Bearer ")
-	} else if p := strings.TrimPrefix(r.URL.Path, "/mcp/"); p != r.URL.Path {
-		got = p
 	}
 	return got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(h.cfg.Token)) == 1
 }

@@ -100,14 +100,16 @@ jobs:
           docker logs --tail 50 naver-mail-mcp
           exit 1
 
-      - name: Smoke test (tunnel + Naver login)
+      - name: Smoke test (Naver login)
+        # 밖의 주소는 Cloudflare Access 로그인 뒤에 있어 CI가 못 들어간다. 대신 컨테이너 네트워크 안에서
+        # Bearer 토큰으로 list_folders를 불러 네이버 IMAP 로그인을 확인한다 (빌드에 쓰는 golang 이미지의 wget).
         # 공개 저장소 로그이므로 메일 내용은 찍지 않고 성공 여부와 폴더 수만 남긴다.
-        env:
-          MCP_URL: ${{ vars.MCP_URL || 'https://mail-mcp.5gockbob.com/mcp' }}
         run: |
           body='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_folders","arguments":{}}}'
-          out=$(curl -sS --max-time 60 -H "Authorization: Bearer $MCP_TOKEN" -H 'Content-Type: application/json' \
-                -H 'Accept: application/json, text/event-stream' -d "$body" "$MCP_URL") || { echo "::error::$MCP_URL 에 연결하지 못했습니다"; exit 1; }
+          out=$(docker run --rm --network container:naver-mail-mcp -e MCP_TOKEN -e BODY="$body" golang:1.27-alpine \
+                sh -c 'wget -q -O - -T 60 --header "Authorization: Bearer $MCP_TOKEN" --header "Content-Type: application/json" \
+                       --header "Accept: application/json, text/event-stream" --post-data "$BODY" http://127.0.0.1:8080/mcp') \
+            || { echo "::error::MCP 서버에 연결하지 못했습니다"; exit 1; }
           if printf '%s' "$out" | grep -q '"isError":false'; then
             n=$(printf '%s' "$out" | grep -o '전체 [0-9]*' | wc -l)
             echo "ok: 네이버 IMAP 로그인 성공, 폴더 ${n}개"
@@ -116,3 +118,7 @@ jobs:
             echo "::error::list_folders 실패"
             exit 1
           fi
+          code=$(docker run --rm --network container:naver-mail-mcp -e MCP_TOKEN golang:1.27-alpine \
+                 sh -c 'wget -q -O /dev/null --post-data "{}" "http://127.0.0.1:8080/mcp/$MCP_TOKEN" 2>&1 | grep -o "HTTP/1.1 [0-9]*"' || true)
+          echo "path token -> ${code:-no answer}"
+          case "$code" in *200*) echo "::error::주소 토큰 방식이 아직 열려 있습니다"; exit 1;; esac
