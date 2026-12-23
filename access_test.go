@@ -127,7 +127,7 @@ func TestLoadAccess(t *testing.T) {
 }
 
 // 서버에 붙였을 때: 유효한 Access JWT면 MCP 토큰 없이도 들어가고, 바깥 Bearer 헤더가 달라도 통과한다.
-// JWT가 틀리면 토큰이 맞아도 거절하지 않고 기존 토큰 확인으로 넘어간다 (옛 주소용).
+// JWT가 틀리면 Bearer 토큰 확인으로 넘어간다. 주소에 넣은 토큰은 받지 않는다.
 func TestAccessAuthorized(t *testing.T) {
 	f := newFakeAccess(t)
 	v := newAccessVerifier(f.srv.URL, "aud-123", []string{"me@example.com"})
@@ -157,7 +157,7 @@ func TestAccessAuthorized(t *testing.T) {
 		{"forged jwt", req(forged, "", "/mcp"), false},
 		{"forged jwt + wrong bearer", req(forged, "nope", "/mcp"), false},
 		{"mcp token header", req("", h.cfg.Token, "/mcp"), true},
-		{"mcp token path", req("", "", "/mcp/"+h.cfg.Token), true},
+		{"mcp token path (removed)", req("", "", "/mcp/"+h.cfg.Token), false},
 		{"nothing", req("", "", "/mcp"), false},
 	}
 	for _, c := range cases {

@@ -162,9 +162,9 @@ func TestMCP(t *testing.T) {
 	if code, _ := rpc(t, url, "wrong-token-xxxxxxxxx", `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code != 401 {
 		t.Fatalf("bad auth: want 401, got %d", code)
 	}
-	// 경로 토큰
-	if code, _ := rpc(t, hs.URL+"/mcp/test-token-1234567890", "", `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code != 200 {
-		t.Fatalf("path token: got %d", code)
+	// 주소에 토큰을 넣는 방식은 받지 않는다.
+	if code, _ := rpc(t, hs.URL+"/mcp/test-token-1234567890", "", `{"jsonrpc":"2.0","id":1,"method":"ping"}`); code == 200 {
+		t.Fatalf("path token accepted")
 	}
 
 	_, out := rpc(t, url, "test-token-1234567890", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
