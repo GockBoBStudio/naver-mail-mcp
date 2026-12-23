@@ -23,6 +23,11 @@ jobs:
       MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
       NAVER_NAME: ${{ vars.NAVER_NAME }}
       MCP_PORT: ${{ vars.MCP_PORT || '8090' }}
+      # Cloudflare Access 로그인 (mcp-mail.5gockbob.com). AUD는 비밀이 아니다 (JWT 서명으로 확인).
+      # 들여보낼 이메일은 따로 정하지 않으면 메일함 주인(NAVER_EMAIL 시크릿)이다.
+      ACCESS_TEAM_DOMAIN: ${{ vars.ACCESS_TEAM_DOMAIN || 'https://5gockbob.cloudflareaccess.com' }}
+      ACCESS_AUD: ${{ vars.ACCESS_AUD || '335a2b7c4f0d2479e43434de405bde26c1d873333fad85796d36af8cbc996496' }}
+      ACCESS_EMAILS: ${{ vars.ACCESS_EMAILS || secrets.NAVER_EMAIL }}
     steps:
       - name: Check runner
         run: |
@@ -73,6 +78,9 @@ jobs:
             printf 'MCP_TOKEN=%s\n' "$MCP_TOKEN"
             printf 'NAVER_NAME=%s\n' "$NAVER_NAME"
             printf 'MCP_PORT=%s\n' "$MCP_PORT"
+            printf 'ACCESS_TEAM_DOMAIN=%s\n' "$ACCESS_TEAM_DOMAIN"
+            printf 'ACCESS_AUD=%s\n' "$ACCESS_AUD"
+            printf 'ACCESS_EMAILS=%s\n' "$ACCESS_EMAILS"
           } > "$DEPLOY_DIR/.env"
 
       - name: Start

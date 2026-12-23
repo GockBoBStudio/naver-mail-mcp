@@ -31,6 +31,7 @@
 | Secret | `MCP_TOKEN` | 클라이언트가 쓸 토큰, 16자 이상 (`openssl rand -hex 32`) |
 | Variable (선택) | `NAVER_NAME` | 보낸 사람 이름 |
 | Variable (선택) | `MCP_PORT` | 나스에 열 포트, 기본 `8090` |
+| Variable (선택) | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_EMAILS` | Cloudflare Access 로그인 확인. 기본값은 워크플로에 있다 (이메일 기본은 `NAVER_EMAIL`) |
 
 네이버 쪽: 메일 환경설정 > POP3/IMAP 설정에서 IMAP/SMTP 사용, 내정보 > 보안설정 > 2단계 인증 관리 > 애플리케이션 비밀번호 생성.
 
@@ -46,6 +47,14 @@ claude mcp add --transport http naver-mail http://<나스IP>:8090/mcp --header "
 ```
 
 밖에서 쓰려면 Cloudflare Tunnel에 `http://<나스IP>:8090`로 가는 호스트를 하나 추가한다 (HTTPS로만 노출).
+
+### Claude 커넥터 (OAuth 로그인, 주소에 토큰 없음)
+
+호스트에 Cloudflare Access self-hosted 앱을 붙이고 **Managed OAuth**(동적 클라이언트 등록, 허용 리디렉트
+`https://claude.ai/api/mcp/auth_callback`)를 켠다. 커넥터 주소는 `https://<호스트>/mcp`, OAuth 칸은 비워 둔다.
+연결할 때 Access 로그인 화면이 뜨고, 들어온 요청에는 Access가 `Cf-Access-Jwt-Assertion`을 붙인다.
+서버는 `ACCESS_TEAM_DOMAIN`·`ACCESS_AUD`·`ACCESS_EMAILS`가 있으면 그 JWT의 서명·발급자·AUD·만료·이메일을
+직접 확인한다 (`access.go`). 셋 다 없으면 이 확인은 꺼지고 토큰 방식만 쓴다.
 
 ## 로컬
 

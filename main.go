@@ -38,6 +38,8 @@ type config struct {
 	IMAPAddr string
 	SMTPAddr string
 	Timeout  time.Duration
+	// Cloudflare Access 로그인 확인 (ACCESS_* 환경 변수가 없으면 nil, 꺼짐)
+	Access *accessVerifier
 }
 
 func env(k, def string) string {
@@ -84,6 +86,14 @@ func main() {
 	}
 	if cfg.Email == "" || cfg.Password == "" {
 		log.Fatal("NAVER_EMAIL and NAVER_APP_PASSWORD must be set")
+	}
+	access, err := loadAccess()
+	if err != nil {
+		log.Fatal(err)
+	}
+	cfg.Access = access
+	if access != nil {
+		log.Printf("cloudflare access login on (team %s)", access.team)
 	}
 
 	srv := &http.Server{
@@ -132,7 +142,7 @@ func healthcheck(addr string) int {
 }
 
 func newMux(cfg config) http.Handler {
-	h := &handler{cfg: cfg}
+	h := &handler{cfg: cfg, access: cfg.Access}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
@@ -144,10 +154,24 @@ func newMux(cfg config) http.Handler {
 }
 
 type handler struct {
-	cfg config
+	cfg    config
+	access *accessVerifier
 }
 
+// authorized는 두 가지 로그인을 받는다.
+//  1. Cloudflare Access(관리형 OAuth)로 들어온 요청: Cf-Access-Jwt-Assertion을 서명까지 확인한다.
+//     이때 Authorization 헤더에는 Access가 준 OAuth 토큰이 그대로 올 수 있으므로 JWT를 먼저 본다.
+//  2. 예전 방식: Authorization: Bearer <MCP_TOKEN> 또는 /mcp/<MCP_TOKEN> 경로.
 func (h *handler) authorized(r *http.Request) bool {
+	if h.access != nil {
+		if jwt := r.Header.Get(accessHeader); jwt != "" {
+			_, err := h.access.verify(jwt)
+			if err == nil {
+				return true
+			}
+			log.Printf("access jwt rejected: %v", err)
+		}
+	}
 	var got string
 	if a := r.Header.Get("Authorization"); strings.HasPrefix(a, "Bearer ") {
 		got = strings.TrimPrefix(a, "Bearer ")
